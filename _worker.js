@@ -7406,6 +7406,15 @@ export default {
                 return await handleSub(env, url, ua, isIpv6Request(request));
             }
 
+            if (pathname === "/combined") {
+                if (method !== "GET" && method !== "HEAD") return subNotFound();
+                const t = url.searchParams.get("token") || "";
+                let saved = ""; try { const rec = env && env.KV ? await env.KV.get("auth:subToken") : null; saved = rec ? (JSON.parse(rec).token || "") : ""; } catch (e) {}
+                const body = env && env.KV ? await env.KV.get("combined:yaml") : null;
+                if (!body || !saved || t !== saved) return subNotFound();
+                return new Response(method === "HEAD" ? null : body, { status: 200, headers: { 'Content-Type': 'text/yaml;charset=utf-8', 'Cache-Control': 'no-store' } });
+            }
+
             /* ---- 公开统计：免鉴权、不读 KV（必须排在 /api 前缀鉴权块之前） ---- */
             if (pathname === "/stats" || pathname === "/api/stats") {
                 if (method !== "GET" && method !== "HEAD") return text("请用 GET", 405);
@@ -7466,6 +7475,13 @@ export default {
                     return json({ ok: false, error: "未授权" }, 401);
                 }
 
+                if (pathname === "/api/combined") {
+                    if (method !== "POST") return json({ ok: false, error: "请用 POST" }, 405);
+                    const body = await request.text();
+                    if (!body || body.length > 2000000) return json({ ok: false, error: "内容为空或过大" }, 400);
+                    await env.KV.put("combined:yaml", body);
+                    return json({ ok: true, bytes: body.length });
+                }
                 if (pathname === "/api/logout") {
                     if (method !== "POST") return json({ ok: false, error: "请用 POST" }, 405);
                     return handleLogout();
